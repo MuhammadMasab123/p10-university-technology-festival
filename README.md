@@ -234,3 +234,16 @@ GET    /api/settings
 PUT    /api/settings                    Administrator; title, first date, initial clock
 POST   /api/settings/advance-clock       Administrator; later time only
 ```
+
+## Live Deployment
+
+- Live URL: https://p10-university-technology-festival-three.vercel.app
+- API: https://p10-university-technology-festival.vercel.app/api
+
+## Test Access
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Administrator | admin@p10festival.edu | admin123@ |
+| Organizer 1 | organizer1@p10festival.edu | ogranizer@123 |
+| Organizer 2 | organizer2@p10festival.edu | organizer@111 |
