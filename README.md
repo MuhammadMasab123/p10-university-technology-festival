@@ -1,7 +1,9 @@
 # P10 — University Technology Festival Management System
 
 A full-stack MERN application for a three-day university technology festival,
-built to **CSC336 Task 1 of 5 (P10, revised)**.
+built for **CSC336 (P10)**: Task 1 (festival, events, roles, stored clock)
+and Task 2 (entries, teams, waiting lists, notices), updated in the same
+repository as each 24-hour requirement arrives.
 
 - **Profile ID:** `P10` · **Timezone:** `Asia/Karachi` · **Currency:** PKR
 - **Frontend:** React, Vite, React Router, Tailwind CSS, Axios, React Context, React Hook Form, Lucide icons
@@ -23,6 +25,11 @@ built to **CSC336 Task 1 of 5 (P10, revised)**.
 | 09 | Manage Events | `/organizer/events` | Organizer |
 | 10 | Admin Dashboard | `/admin` | Administrator |
 | 11 | Users | `/admin/users` | Administrator |
+| 12 | My Entries | `/my-entries` | Participant |
+| 13 | My Teams | `/my-teams` | Participant |
+| 14 | Invitations | `/invitations` | Participant |
+| 15 | Notices | `/notices` | Signed-in users |
+| 16 | Event Entries | `/organizer/events/:code/entries` | Organizer (own events) |
 
 Judges sign in and see their account identity at `/judge`, with no organizer
 or administrator privileges. Home and Events are in every menu, role-specific
@@ -93,7 +100,8 @@ by their codes.
 p10-university-technology-festival/
 ├── backend/
 │   ├── scripts/seedAdmin.js, seedDemo.js
-│   ├── test/festivalRules.test.js
+│   ├── api/index.js        (Vercel serverless entry)
+│   ├── test/               (rule tests)
 │   └── src/
 │       ├── config/ controllers/ middleware/ models/
 │       ├── routes/ utils/ validation/
@@ -163,49 +171,44 @@ Open `http://localhost:5173`.
 ### 6. Tests
 
 ```bash
-npm test               # backend rule tests (node:test, no database needed)
+npm test               # backend rule tests, 13/13 (node:test)
 npm run build          # frontend production build
 ```
 
-## Deployment
+## Deployment (live over HTTPS)
 
-No live deployment is included in this package; deployment uses the owner's
-MongoDB Atlas, Render, and Vercel/Netlify accounts.
+- **Frontend:** https://p10-university-technology-festival-three.vercel.app
+  (Vercel, root directory `frontend`)
+- **Backend API:** https://p10-university-technology-festival.vercel.app/api
+  (Vercel serverless, root directory `backend`, entry `backend/api/index.js`)
+- **Database:** MongoDB Atlas (`p10_festival`)
+- Pushing to `main` redeploys both Vercel projects automatically.
+- A workshop (**AIW2**) and a competition (**HACK2**) are left **Open**
+  for registration testing; the festival clock stands at 29 Dec 2026,
+  09:00 PKT, at least seven days before the festival dates (08–10 Jan 2027).
 
-### Database — MongoDB Atlas
-1. Create or resume an Atlas cluster and a database user for the festival database.
-2. Add the backend host to Atlas Network Access.
-3. Put the `mongodb+srv://...` string in the backend `MONGODB_URI`.
+Backend environment on Vercel: `MONGODB_URI`, `JWT_SECRET` (at least 32
+characters), `JWT_EXPIRES_IN`, `CLIENT_URL` (deployed frontend origin;
+the deployed origin is also allowed in code), `NODE_ENV=production`, and
+the `ADMIN_*` / `ORGANIZER1_*` / `ORGANIZER2_*` seed values. Frontend
+environment: `VITE_API_URL=https://p10-university-technology-festival.vercel.app/api`
+(the deployed build also falls back to this API when no usable
+`VITE_API_URL` is set). Atlas Network Access must allow the backend host.
 
-### Backend — Render
-`render.yaml` Blueprint is included. Manual settings: root directory
-`backend`, build `npm install`, start `npm start`, health check
-`/api/health`. Environment: `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`,
-`CLIENT_URL` (exact deployed frontend origin; comma-separate several),
-`NODE_ENV=production`, and the `ADMIN_*` / `ORGANIZER1_*` / `ORGANIZER2_*`
-seed values. After configuring, run the demo seed once against the
-production database from a trusted machine:
+## Submission status
 
-```bash
-npm --prefix backend run seed:demo
-```
-
-### Frontend — Vercel (or Netlify)
-`frontend/vercel.json` (React Router rewrites) and `frontend/netlify.toml`
-are included. Root/base directory `frontend`, build `npm run build`, output
-`dist`, environment `VITE_API_URL=https://your-backend.onrender.com/api`.
-Redeploy after changing `VITE_API_URL` (Vite embeds it at build time).
-
-## Submission checklist (within 24 hours of release)
-
-- [ ] Complete application hosted over HTTPS; tested from a fresh browser.
-- [ ] Configured festival, two organizers, at least seven published events
-      covering both formats and all three states (the demo seed provides 8).
-- [ ] Clock at least seven days before the festival (seed sets ten days).
-- [ ] Deployed version pushed to `main` in the private GitHub repository.
-- [ ] Privately submit: live URL, repository URL, commit ID, and dedicated
-      test access for the administrator and both organizers.
-- [ ] Passwords and database credentials kept out of GitHub.
+- [x] Complete application hosted over HTTPS; tested from a fresh browser
+      (Home and Events render festival dates, clock and events).
+- [x] Configured festival, two organizers, eight published events covering
+      both formats and all three states.
+- [x] Clock at least seven days before the festival.
+- [x] Task 2: entries, teams, waiting lists and notices live; a workshop
+      and a competition left open.
+- [x] Deployed version pushed to `main`.
+- [ ] Privately submit: live URL, repository URL, latest commit ID, and
+      dedicated test access for the administrator, both organizers and a
+      participant.
+- [x] Passwords and database credentials kept out of GitHub.
 
 ## API summary
 
@@ -229,6 +232,25 @@ PATCH  /api/events/:code/unpublish   Owner only, before opening
 GET    /api/admin/users?search=&role=   Administrator only
 POST   /api/admin/users                 Administrator; Organizer/Judge only
 GET    /api/admin/stats                 Administrator; totals by role/state
+
+POST   /api/registration/events/:code/enter        Participant; workshop entry
+GET    /api/registration/events/:code/my-status    Participant; own status
+GET    /api/registration/my-entries                Participant; history + allowance
+POST   /api/registration/entries/:entryId/withdraw Entrant/captain/owner (reason)
+POST   /api/registration/events/:code/teams        Participant; form team (captain)
+GET    /api/registration/my-teams                  Participant; teams by code
+POST   /api/registration/teams/:teamId/enter       Captain; submit 3-5 members
+POST   /api/registration/teams/:teamId/invitations Captain; invite by email
+POST   /api/registration/invitations/:id/revoke    Captain
+POST   /api/registration/invitations/:id/accept    Recipient only
+POST   /api/registration/invitations/:id/decline   Recipient only
+GET    /api/registration/my-invitations            Received + sent records
+POST   /api/registration/teams/:teamId/transfer-captaincy  Captain
+POST   /api/registration/teams/:teamId/leave       Member (unlocked roster)
+GET    /api/registration/my-notices                Notices + unread count
+PATCH  /api/registration/my-notices/:id/read       Mark one read
+PATCH  /api/registration/my-notices/read-all       Mark all read
+GET    /api/registration/organizer/events/:code/entries  Organizer; own event
 
 GET    /api/settings
 PUT    /api/settings                    Administrator; title, first date, initial clock
