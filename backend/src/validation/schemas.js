@@ -52,7 +52,14 @@ const settingsSchema = z.object({
 
 const advanceClockSchema = z.object({ clock: minuteDate }).strict();
 
+const teamSchema = z.object({ name: z.string().trim().min(1).max(80) }).strict();
+const inviteSchema = z.object({ email }).strict();
+const withdrawSchema = z.object({ reason: z.string().trim().max(500).optional() }).strict();
+const transferSchema = z.object({ memberId: z.string().min(1) }).strict();
+const entrySchema = z.object({ idempotencyKey: z.string().trim().max(120).optional() }).strict();
+
 module.exports = {
   registerSchema, loginSchema, profileSchema, adminCreateUserSchema,
-  eventSchema, eventUpdateSchema, settingsSchema, advanceClockSchema
+  eventSchema, eventUpdateSchema, settingsSchema, advanceClockSchema,
+  teamSchema, inviteSchema, withdrawSchema, transferSchema, entrySchema
 };

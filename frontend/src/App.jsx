@@ -14,6 +14,11 @@ import EventForm from './pages/EventForm';
 import AdminDashboard from './pages/AdminDashboard';
 import Users from './pages/Users';
 import JudgeDashboard from './pages/JudgeDashboard';
+import MyEntries from './pages/MyEntries';
+import MyTeams from './pages/MyTeams';
+import Invitations from './pages/Invitations';
+import Notices from './pages/Notices';
+import OrganizerEntries from './pages/OrganizerEntries';
 
 export default function App() {
   return (
@@ -27,6 +32,10 @@ export default function App() {
         <Route path="register" element={<Register />} />
         <Route element={<ProtectedRoute roles={['Participant']} />}>
           <Route path="participant" element={<ParticipantDashboard />} />
+          <Route path="my-entries" element={<MyEntries />} />
+          <Route path="my-teams" element={<MyTeams />} />
+          <Route path="invitations" element={<Invitations />} />
+          <Route path="notices" element={<Notices />} />
           <Route path="profile" element={<MyProfile />} />
         </Route>
         <Route element={<ProtectedRoute roles={['Organizer']} />}>
@@ -34,6 +43,8 @@ export default function App() {
           <Route path="organizer/events" element={<ManageEvents />} />
           <Route path="organizer/events/new" element={<EventForm />} />
           <Route path="organizer/events/:code/edit" element={<EventForm />} />
+          <Route path="organizer/events/:code/entries" element={<OrganizerEntries />} />
+          <Route path="notices" element={<Notices />} />
         </Route>
         <Route element={<ProtectedRoute roles={['Administrator']} />}>
           <Route path="admin" element={<AdminDashboard />} />

@@ -1,6 +1,7 @@
 const Event = require('../models/Event');
 const { getSettings, publicSettings } = require('../utils/festivalClock');
 const { validateEventWindow, isValidClockAdvance, karachiDateKey } = require('../utils/festivalRules');
+const registration = require('../services/registrationService');
 
 async function getPublicSettings(req, res, next) {
   try {
@@ -68,9 +69,16 @@ async function advanceClock(req, res, next) {
         message: 'Advance Clock requires a later date and time than the current festival clock, with one-minute precision'
       });
     }
-    settings.clock = req.body.clock;
-    settings.clockInitialized = true;
-    await settings.save();
+    const newClock = new Date(req.body.clock);
+    await registration.withTransaction(async (session) => {
+      settings.clock = newClock;
+      settings.clockInitialized = true;
+      await settings.save(registration.opt(session));
+      // Every closing time crossed takes effect: waiting entries and
+      // outstanding invitations expire, waiting teams unlock.
+      await registration.expireClosings(session, newClock);
+      await registration.settle(session, newClock);
+    });
     res.json({ settings: publicSettings(settings), festivalNow: settings.clock, message: 'Festival clock advanced' });
   } catch (error) { next(error); }
 }

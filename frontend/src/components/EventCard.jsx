@@ -19,6 +19,9 @@ export default function EventCard({ event }) {
       <p className="inline-flex items-center gap-2 text-sm text-slate-300">
         <CalendarClock size={16} className="text-accent" /> Closing time: {formatDateTime(event.closingAt)}
       </p>
+      <p className="text-sm text-slate-300">
+        Vacancies: {event.vacancies ?? '—'} of {event.capacity} · Queue size: {event.queueSize ?? 0}
+      </p>
       <Link className="btn-secondary mt-auto" to={`/events/${event.code}`}>View {event.code}</Link>
     </article>
   );

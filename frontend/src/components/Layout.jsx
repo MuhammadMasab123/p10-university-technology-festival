@@ -5,11 +5,16 @@ import { useAuth } from '../context/AuthContext';
 const ROLE_LINKS = {
   Participant: [
     ['/participant', 'Participant Dashboard'],
+    ['/my-entries', 'My Entries'],
+    ['/my-teams', 'My Teams'],
+    ['/invitations', 'Invitations'],
+    ['/notices', 'Notices'],
     ['/profile', 'My Profile']
   ],
   Organizer: [
     ['/organizer', 'Organizer Dashboard'],
-    ['/organizer/events', 'Manage Events']
+    ['/organizer/events', 'Manage Events'],
+    ['/notices', 'Notices']
   ],
   Administrator: [
     ['/admin', 'Admin Dashboard'],

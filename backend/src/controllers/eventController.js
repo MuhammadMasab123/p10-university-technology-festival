@@ -5,11 +5,19 @@ const {
   sortCatalog, nextDeadlines
 } = require('../utils/festivalRules');
 
+const registration = require('../services/registrationService');
+const Entry = require('../models/Entry');
+
 const CONSTRAINT_MESSAGE = 'Publication rejected: among published competitions with the same entry fee, at most two registration windows may be open at any one instant';
 
-function serialize(event, clock) {
+function serialize(event, clock, occ) {
   const obj = event.toObject ? event.toObject() : { ...event };
-  return { ...obj, state: deriveState(obj, clock) };
+  const base = { ...obj, state: deriveState(obj, clock) };
+  return occ ? registration.attachOccupancy(base, occ) : base;
+}
+async function withOccupancy(events, clock) {
+  const occ = await registration.occupancy(null, events.map((e) => e._id));
+  return events.map((e) => serialize(e, clock, occ));
 }
 
 async function publishedCompetitions(excludeId) {
@@ -26,7 +34,7 @@ async function listPublished(req, res, next) {
     const clock = new Date(settings.clock);
     let events = await Event.find({ status: 'published' })
       .populate('organizer', 'name').lean();
-    events = events.map((e) => serialize(e, clock));
+    events = await withOccupancy(events, clock);
 
     const search = (req.query.search || '').trim().toLowerCase();
     if (search) events = events.filter((e) => e.title.toLowerCase().includes(search));
@@ -53,7 +61,7 @@ async function homeSummary(req, res, next) {
     const published = await Event.find({ status: 'published' }).populate('organizer', 'name').lean();
     res.json({
       totalPublished: published.length,
-      deadlines: nextDeadlines(published, clock, 3).map((e) => serialize(e, clock)),
+      deadlines: await withOccupancy(nextDeadlines(published, clock, 3), clock),
       festivalNow: clock
     });
   } catch (error) { next(error); }
@@ -72,7 +80,17 @@ async function getByCode(req, res, next) {
         return res.status(403).json({ message: `Event ${event.code} is a draft and is not public` });
       }
     }
-    res.json({ event: serialize(event, new Date(settings.clock)), festivalNow: settings.clock });
+    const occ = await registration.occupancy(null, [event._id]);
+    const serialized = serialize(event, new Date(settings.clock), occ);
+    if (req.user && req.user.role === 'Participant') {
+      const mine = await Entry.findOne({
+        event: event._id, 'roster.user': req.user._id,
+        status: { $in: ['confirmed', 'waiting'] }
+      }).lean();
+      serialized.myStatus = mine ? mine.status : 'not entered';
+      serialized.myEntryId = mine ? mine._id : null;
+    }
+    res.json({ event: serialized, festivalNow: settings.clock });
   } catch (error) { next(error); }
 }
 
@@ -81,7 +99,7 @@ async function listMine(req, res, next) {
     const settings = await getSettings();
     const clock = new Date(settings.clock);
     let events = await Event.find({ organizer: req.user._id }).lean();
-    events = events.map((e) => serialize(e, clock));
+    events = await withOccupancy(events, clock);
     const search = (req.query.search || '').trim().toLowerCase();
     if (search) {
       events = events.filter((e) =>
@@ -103,7 +121,7 @@ async function listAll(req, res, next) {
     const clock = new Date(settings.clock);
     const events = await Event.find({}).populate('organizer', 'name email').lean();
     res.json({
-      events: events.map((e) => serialize(e, clock))
+      events: (await withOccupancy(events, clock))
         .sort((a, b) => (a.code < b.code ? -1 : 1)),
       festivalNow: clock
     });

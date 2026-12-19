@@ -60,7 +60,7 @@ export default function ManageEvents() {
                 </div>
                 <h2 className="mt-2 text-xl font-bold">{event.title}</h2>
                 <p className="text-sm text-slate-300">
-                  Entry fee: {formatPKR(event.entryFee)} · Capacity: {event.capacity} entries ·
+                  Entry fee: {formatPKR(event.entryFee)} · Capacity: {event.capacity} entries · Vacancies: {event.vacancies ?? '—'} · Queue size: {event.queueSize ?? 0} ·
                   Opening time: {formatDateTime(event.openingAt)} ·
                   Closing time: {formatDateTime(event.closingAt)}
                 </p>
@@ -68,6 +68,7 @@ export default function ManageEvents() {
               <div className="flex flex-wrap gap-2">
                 <Link className="btn-secondary" to={`/events/${event.code}`}>View {event.code}</Link>
                 <Link className="btn-secondary" to={`/organizer/events/${event.code}/edit`}>Edit {event.code}</Link>
+                <Link className="btn-secondary" to={`/organizer/events/${event.code}/entries`}>Entries {event.code}</Link>
                 {event.status === 'draft'
                   ? <button className="btn-primary" onClick={() => setPublication(event, 'publish')}>Publish</button>
                   : <button className="btn-secondary" onClick={() => setPublication(event, 'unpublish')}>Unpublish</button>}

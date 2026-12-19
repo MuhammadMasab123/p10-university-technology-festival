@@ -242,8 +242,31 @@ POST   /api/settings/advance-clock       Administrator; later time only
 
 ## Test Access
 
-| Role | Email | Password |
-| --- | --- | --- |
-| Administrator | admin@p10festival.edu | admin123@ |
-| Organizer 1 | organizer1@p10festival.edu | ogranizer@123 |
-| Organizer 2 | organizer2@p10festival.edu | organizer@111 |
+Dedicated test accounts exist for the administrator, both organizers and a
+participant (emails: admin@p10festival.edu, organizer1@p10festival.edu,
+organizer2@p10festival.edu, participant@p10festival.edu). Passwords are
+submitted privately and are kept out of GitHub.
+
+## Task 2: Entries, Teams and Waiting Lists
+
+- Workshops take individual entries; competitions take team entries
+  (3-5 accepted members, captain included). Each entry occupies one place.
+- Participants see vacancies, queue size and their own status per event,
+  request a place or join the waiting list, and review confirmations,
+  history and remaining allowance (maximum 3 confirmed entries).
+- Captains form named teams while registration is open, invite registered
+  participants by email, revoke invitations, transfer captaincy; members
+  may leave while the roster is unlocked.
+- Waiting order per event: division B ahead of C ahead of A (division of the
+  entrant/captain at submission), earlier requests first within a division.
+  Blocked entries keep their position; eligible entries are promoted so no
+  place stays vacant while an eligible claim exists. Settlement across open
+  events follows earliest closing time, then ascending event code.
+- Confirmation or waiting placement locks the roster; withdrawal (entrant,
+  captain, or owner with a reason) unlocks it and triggers settlement.
+- Notices cover decisions, promotions, withdrawals, waiting-list expiry and
+  invitation outcomes, with persistent read status and unread counts.
+- Advancing the festival clock expires waiting entries and outstanding
+  invitations at every closing time crossed; confirmations stand.
+- New views: My Entries, My Teams, Invitations, Notices, and organizer
+  Event Entries inspection (own events only).
