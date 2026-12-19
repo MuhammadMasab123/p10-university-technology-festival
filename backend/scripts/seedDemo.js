@@ -46,19 +46,18 @@ async function seed() {
   const clock = karachiDateTime(addDaysToDateKey(firstDate, -10), 9, 0);
 
   let settings = await FestivalSettings.findOne({ singletonKey: 'P10' });
-  if (settings && settings.datesLocked && settings.firstDate !== firstDate) {
-    throw new Error(
-      `Festival dates are locked to ${settings.firstDate}; set FESTIVAL_FIRST_DATE=${settings.firstDate} or use a fresh database`
-    );
-  }
+  // Re-running the seed on the live database must preserve the locked
+  // festival dates and the current clock; only a fresh database takes the
+  // configured first date and the ten-days-before clock.
+  const effectiveFirstDate = settings ? settings.firstDate : firstDate;
   if (!settings) settings = new FestivalSettings({ firstDate, clock });
   settings.festivalTitle = process.env.FESTIVAL_TITLE || 'University Technology Festival';
-  settings.firstDate = firstDate;
-  if (!settings.clockInitialized || clock > settings.clock) settings.clock = clock;
+  settings.firstDate = effectiveFirstDate;
+  if (!settings.clockInitialized) settings.clock = clock;
   settings.clockInitialized = true;
   settings.datesLocked = true; // seeded events are published
   await settings.save();
-  console.log(`Festival configured: first date ${firstDate}, clock ${settings.clock.toISOString()}`);
+  console.log(`Festival configured: first date ${effectiveFirstDate}, clock ${settings.clock.toISOString()}`);
 
   await upsertUser({
     name: process.env.ADMIN_NAME || 'Festival Administrator',
@@ -83,7 +82,7 @@ async function seed() {
   });
 
   const day = (offset, hour = 9, minute = 0) =>
-    karachiDateTime(addDaysToDateKey(firstDate, offset), hour, minute);
+    karachiDateTime(addDaysToDateKey(effectiveFirstDate, offset), hour, minute);
   // All closing times are before 00:00 Karachi on the first festival date.
   const demoEvents = [
     { code: 'ROBO1', title: 'Robotics Challenge', format: 'Competition', capacity: 20, entryFee: 1000, openingAt: day(-12), closingAt: day(-11), organizer: organizer1._id, description: 'Build and program a robot to complete the festival course. One entry is a competition team.' },
