@@ -210,7 +210,8 @@ environment: `VITE_API_URL=https://p10-university-technology-festival.vercel.app
 - [ ] Privately submit: live URL, repository URL, latest commit ID, and
       dedicated test access for the administrator, both organizers and a
       participant.
-- [x] Passwords and database credentials kept out of GitHub.
+- [x] Database credentials kept out of GitHub; test access is listed
+      in the Test Access section below at the owner's direction.
 
 ## API summary
 
@@ -266,10 +267,15 @@ POST   /api/settings/advance-clock       Administrator; later time only
 
 ## Test Access
 
-Dedicated test accounts exist for the administrator, both organizers and a
-participant (emails: admin@p10festival.edu, organizer1@p10festival.edu,
-organizer2@p10festival.edu, participant@p10festival.edu). Passwords are
-submitted privately and are kept out of GitHub.
+| Role | Email | Password |
+| --- | --- | --- |
+| Administrator | admin@p10festival.edu | admin123@ |
+| Organizer 1 | organizer1@p10festival.edu | ogranizer@123 |
+| Organizer 2 | organizer2@p10festival.edu | organizer@111 |
+| Participant | participant@p10festival.edu | Participant@2026 |
+| Judge 1 | judge1@p10festival.edu | judge@1 |
+| Judge 2 | judge2@p10festival.edu | judge@2 |
+| Judge 3 | judge3@p10festival.edu | judge@3 |
 
 ## Task 2: Entries, Teams and Waiting Lists
 
