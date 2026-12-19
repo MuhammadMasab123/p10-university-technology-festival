@@ -44,3 +44,26 @@ export function stateBadgeClass(state) {
     Draft: 'border-amber-400/40 bg-amber-400/10 text-amber-200'
   }[state] || '';
 }
+
+// Minutes since midnight -> "HH:MM" (24h, festival session times).
+export function minutesToTime(min) {
+  if (min === null || min === undefined || Number.isNaN(Number(min))) return '';
+  const total = Number(min);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+// schedule {venueCode,venueName,festivalDay,sessionStartMin,sessionEndMin} -> label, or 'Unscheduled'.
+export function scheduleLabel(schedule) {
+  if (!schedule) return 'Unscheduled';
+  const venue = schedule.venueName || schedule.venueCode || '';
+  const day = schedule.festivalDay ? formatDate(schedule.festivalDay) : '';
+  const time = schedule.sessionStartMin != null
+    ? `${minutesToTime(schedule.sessionStartMin)}–${minutesToTime(schedule.sessionEndMin)}`
+    : '';
+  return [day, time, venue].filter(Boolean).join(' · ') || 'Scheduled';
+}
+
+// Half-hour options 09:00–18:00 for session start/end selects.
+export const SESSION_TIME_OPTIONS = Array.from({ length: 19 }, (_, i) => 540 + i * 30);

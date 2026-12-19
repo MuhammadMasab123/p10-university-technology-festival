@@ -6,6 +6,8 @@ const ROLE_LINKS = {
   Participant: [
     ['/participant', 'Participant Dashboard'],
     ['/my-entries', 'My Entries'],
+    ['/my-sessions', 'My Sessions'],
+    ['/statements', 'Statements'],
     ['/my-teams', 'My Teams'],
     ['/invitations', 'Invitations'],
     ['/notices', 'Notices'],
@@ -18,7 +20,8 @@ const ROLE_LINKS = {
   ],
   Administrator: [
     ['/admin', 'Admin Dashboard'],
-    ['/admin/users', 'Users']
+    ['/admin/users', 'Users'],
+    ['/admin/operations', 'Operations']
   ],
   Judge: [['/judge', 'Judge']]
 };
@@ -43,6 +46,8 @@ export default function Layout() {
           <nav className="flex flex-wrap items-center gap-1" aria-label="Main navigation">
             <NavLink className={navClass} to="/" end>Home</NavLink>
             <NavLink className={navClass} to="/events">Events</NavLink>
+            <NavLink className={navClass} to="/program">Program</NavLink>
+            <NavLink className={navClass} to="/results">Results</NavLink>
             {user && (ROLE_LINKS[user.role] || []).map(([to, label]) => (
               <NavLink key={to} className={navClass} to={to} end={to === '/organizer' || to === '/admin'}>
                 {label}

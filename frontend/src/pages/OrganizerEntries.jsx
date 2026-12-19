@@ -74,7 +74,10 @@ export default function OrganizerEntries() {
           </article>
         )) : <div className="card p-8 text-slate-300">No entries yet.</div>}
       </section>
-      <Link className="btn-secondary" to="/organizer/events">Manage Events</Link>
+      <div className="flex flex-wrap gap-3">
+        <Link className="btn-secondary" to={`/organizer/events/${code}/program`}>Program {code}</Link>
+        <Link className="btn-secondary" to="/organizer/events">Manage Events</Link>
+      </div>
     </div>
   );
 }

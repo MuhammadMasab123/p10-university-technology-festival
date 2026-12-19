@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import api, { apiError } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import Notice from '../components/Notice';
-import { formatDateTime, formatPKR, stateBadgeClass } from '../utils/format';
+import { formatDateTime, formatPKR, scheduleLabel, stateBadgeClass } from '../utils/format';
 
 export default function EventDetails() {
   const { code } = useParams();
@@ -11,6 +11,7 @@ export default function EventDetails() {
   const navigate = useNavigate();
   const [event, setEvent] = useState(null);
   const [status, setStatus] = useState(null);
+  const [programEvent, setProgramEvent] = useState(null);
   const [teamName, setTeamName] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -19,6 +20,11 @@ export default function EventDetails() {
     api.get(`/events/${code}`)
       .then(({ data }) => setEvent(data.event))
       .catch((err) => setError(apiError(err)));
+    // Schedule/cancellation may only exist on the program API; be defensive.
+    api.get('/program')
+      .then(({ data }) => setProgramEvent(
+        (data.events || []).find((e) => e.code === code) || null))
+      .catch(() => {});
     if (user && user.role === 'Participant') {
       api.get(`/registration/events/${code}/my-status`)
         .then(({ data }) => setStatus(data)).catch(() => {});
@@ -50,14 +56,22 @@ export default function EventDetails() {
     ['Opening time', formatDateTime(event.openingAt)],
     ['Closing time', formatDateTime(event.closingAt)],
     ['Registration state', event.state],
-    ['Organizer', event.organizer?.name || '']
+    ['Organizer', event.organizer?.name || programEvent?.organizer?.name || programEvent?.organizer || ''],
+    ['Schedule', scheduleLabel(event.schedule || programEvent?.schedule)],
+    ['Remaining places', `${(event.vacancies ?? programEvent?.vacancies ?? event.capacity)} places remaining`]
   ];
+  const canceled = event.canceled ?? programEvent?.canceled;
+  const cancellationReason = event.cancellationReason || programEvent?.cancellationReason;
+  if (canceled) {
+    rows.push(['Status', 'Canceled']);
+    if (cancellationReason) rows.push(['Cancellation reason', cancellationReason]);
+  }
   if (status) {
     rows.push(['Your status', status.myStatus]);
     rows.push(['Remaining allowance', `${status.allowance.remaining} of ${status.allowance.limit} confirmed entries remaining`]);
   }
   const isParticipant = user && user.role === 'Participant';
-  const isOpen = event.state === 'Open';
+  const isOpen = event.state === 'Open' && !canceled;
   const hasActive = status && ['confirmed', 'waiting'].includes(status.myStatus);
 
   return (
@@ -67,6 +81,9 @@ export default function EventDetails() {
           <span className="badge">{event.code}</span>
           <span className="badge">{event.format}</span>
           <span className={`badge ${stateBadgeClass(event.state)}`}>{event.state}</span>
+          {canceled && (
+            <span className="badge border-rose-400/40 bg-rose-400/10 text-rose-200">Canceled</span>
+          )}
         </div>
         <h1 className="mt-4 text-4xl font-black">Event Details</h1>
         <p className="mt-2 text-2xl font-bold text-slate-200">{event.title}</p>

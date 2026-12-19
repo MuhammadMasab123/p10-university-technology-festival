@@ -5,6 +5,7 @@ const eventRoutes = require('./routes/eventRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const settingsRoutes = require('./routes/settingsRoutes');
 const registrationRoutes = require('./routes/registrationRoutes');
+const programRoutes = require('./routes/programRoutes');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -28,6 +29,7 @@ app.use('/api/events', eventRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/registration', registrationRoutes);
+app.use('/api/program', programRoutes);
 app.use(notFound);
 app.use(errorHandler);
 

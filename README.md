@@ -2,7 +2,9 @@
 
 A full-stack MERN application for a three-day university technology festival,
 built for **CSC336 (P10)**: Task 1 (festival, events, roles, stored clock)
-and Task 2 (entries, teams, waiting lists, notices), updated in the same
+Task 2 (entries, teams, waiting lists, notices) and Task 3 (program,
+venues, scheduling, invoices/payments/refunds, attendance, judging,
+results, appeals, cancellation, audit), updated in the same
 repository as each 24-hour requirement arrives.
 
 - **Profile ID:** `P10` · **Timezone:** `Asia/Karachi` · **Currency:** PKR
@@ -292,3 +294,111 @@ submitted privately and are kept out of GitHub.
   invitations at every closing time crossed; confirmations stand.
 - New views: My Entries, My Teams, Invitations, Notices, and organizer
   Event Entries inspection (own events only).
+
+
+## Task 3: Program, Payments, Attendance, Judging and Results
+
+- Visitors browse the program by festival day and venue (`/program`);
+  published events awaiting allocation are labelled **Unscheduled** and stay
+  open for registration; remaining places and queue size are shown.
+  Participants see confirmed sessions in time order (`/my-sessions`), with
+  waiting and unscheduled commitments separately.
+- The administrator maintains venues (unique code, name, positive seats).
+  A workshop needs one seat per advertised place; a competition needs five
+  seats per team it can admit. Seat reductions that would break an existing
+  allocation are rejected.
+- Organizers assign each owned event to one venue on one festival day,
+  sessions on the hour/half hour between 09:00 and 18:00 PKT. Events may
+  move but never revert to unscheduled; back-to-back sessions are allowed;
+  venue, confirmed participant and assigned judge cannot overlap.
+  Conflicting moves identify affected records without exposing another
+  event's roster, leave the program intact, and stale-version changes are
+  rejected (optimistic concurrency). Allocation and moves notify confirmed
+  participants.
+- Each confirmed entry carries one invoice (including entries confirmed
+  before Task 3). Confirmation strictly before the registration-window
+  midpoint earns a 15% discount; charges round to the nearest rupee,
+  halves up. The entrant/captain submits a simulated payment for the full
+  balance with a festival-unique reference; the administrator verifies or
+  rejects (with reason). Zero-charge invoices are settled immediately.
+- Withdrawal refunds: voluntary 80% of the verified payment, organizer
+  withdrawal 100%; outstanding balances and pending submissions are voided.
+  The administrator settles refunds in installments with distinct
+  transaction IDs, never exceeding the unpaid entitlement.
+- After registration closes the organizer opens attendance for a scheduled
+  event, fixing venue, session and roster. Every confirmed member gets a
+  present/absent decision; only fully settled entries may be marked
+  present; final attendance is immutable.
+- Each scheduled competition has three distinct judges chosen by its
+  organizer; assignments fix at the first submitted evaluation. A team
+  qualifies only with its captain present and at least 75% of the roster
+  present (rounded up). Judges save private drafts and submit whole
+  0–100 Design/Execution/Impact scores for eligible teams after attendance
+  is final; submitted versions are preserved.
+- Ranking: criterion averages weighted Design 20%, Execution 45%, Impact
+  35%; ties by Execution average, then original entry order; scores display
+  to two decimals. The owner publishes results once every eligible team has
+  three evaluations and at least one qualifies; publication versions are
+  immutable and publicly selectable.
+- The recorded captain of a ranked team may appeal one criterion once,
+  within 12 festival hours of first publication. The administrator rules
+  with reasons; acceptance certifies a replacement whole score and
+  publishes a new ranking version.
+- The administrator may cancel a published event until attendance opens:
+  venue, judges and active entries are released, entries are recorded
+  withdrawn, invitations end, every verified payment becomes fully
+  refundable (replacing earlier entitlements), and the public cancellation
+  record is preserved. Canceled events cannot reopen.
+- Participants inspect statements (fee, discount, charge, verified,
+  balance, refund entitlement, installments, refund due); administrators
+  retrieve statements by entry ID or payment reference, run reports
+  filtered jointly by organizer and event (counts, receipts, refunds,
+  net cash retained), and trace allocations, payments, cancellations and
+  rulings in the audit log (actor, festival time, before/after; automated
+  actions are System).
+- Repeating a completed operation never repeats its financial, allocation
+  or notification effects; transaction/reference reuse for a different
+  operation is rejected.
+
+### Task 3 API operations (base `/api/program`)
+
+```text
+GET    /program?day=&venue=                 Public program browse
+GET    /program/venues                      Public venue list
+POST   /program/venues                      Administrator; create venue
+PUT    /program/venues/:code                Administrator; rename/resize
+GET    /program/events/:code/allocation     Owner/Administrator; current
+PUT    /program/events/:code/allocation     Owner; assign/move (versioned)
+POST   /program/events/:code/judges         Owner; 3 distinct judges
+GET    /program/my-sessions                 Participant sessions
+GET    /program/my-statements               Participant statements
+POST   /program/entries/:entryId/payments   Payer; submit full balance
+GET    /program/admin/payments?status=      Administrator
+POST   /program/admin/payments/:id/verify   Administrator
+POST   /program/admin/payments/:id/reject   Administrator; reason required
+POST   /program/admin/invoices/:id/refunds  Administrator; installment
+GET    /program/admin/statement?entryId=&reference=  Administrator
+GET    /program/admin/reports?organizer=&event=      Administrator
+POST   /program/admin/events/:code/cancel   Administrator
+POST   /program/events/:code/attendance/open     Owner
+GET    /program/events/:code/attendance          Owner
+PUT    /program/events/:code/attendance          Owner; decisions
+POST   /program/events/:code/attendance/finalize Owner
+GET    /program/judge/competitions          Judge; assigned only
+PUT    /program/judge/evaluations/:entryId  Judge; draft/submit
+POST   /program/events/:code/publish-results     Owner
+GET    /program/results                     Public; competitions+versions
+GET    /program/results/:code?version=      Public rankings
+POST   /program/events/:code/appeals        Captain; one criterion, once
+GET    /program/my-appeals                  Participant
+GET    /program/admin/appeals               Administrator
+POST   /program/admin/appeals/:id/rule      Administrator ruling
+GET    /program/admin/audit?event=&action=  Administrator audit trace
+```
+
+Assessment access exists for administrator, both organizers and a
+participant; three judge accounts (`judge1@p10festival.edu`,
+`judge2@p10festival.edu`, `judge3@p10festival.edu`) are created by the
+demo seed when `JUDGE1/2/3_PASSWORD` are set (see `backend/.env.example`),
+or by the administrator under Users. Passwords are submitted privately
+and kept out of GitHub.

@@ -3,6 +3,7 @@ const connectDB = require('../src/config/db');
 const User = require('../src/models/User');
 const Event = require('../src/models/Event');
 const FestivalSettings = require('../src/models/FestivalSettings');
+const { Venue } = require('../src/models/task3');
 const {
   karachiDateKey, addDaysToDateKey, karachiDateTime, deriveState,
   violatesPublicationConstraint
@@ -108,6 +109,29 @@ async function seed() {
       { upsert: true, runValidators: true }
     );
     console.log(`Published ${data.code} (${data.format}, ${deriveState(candidate, settings.clock)})`);
+  }
+  // Task 3: three judges, only when their passwords are configured.
+  for (const n of [1, 2, 3]) {
+    const password = process.env[`JUDGE${n}_PASSWORD`];
+    if (!password) { console.log(`Judge ${n} skipped (JUDGE${n}_PASSWORD not set)`); continue; }
+    await upsertUser({
+      name: process.env[`JUDGE${n}_NAME`] || `Judge ${['One', 'Two', 'Three'][n - 1]}`,
+      email: process.env[`JUDGE${n}_EMAIL`] || `judge${n}@p10festival.edu`,
+      password,
+      university: process.env[`JUDGE${n}_UNIVERSITY`] || 'COMSATS University Abbottabad',
+      academicDivision: 'A', role: 'Judge'
+    });
+  }
+  // Task 3 venues, created only if absent so existing allocations and seat
+  // counts are never disturbed. No schedule assignment is made here.
+  for (const venue of [
+    { code: 'HALLA', name: 'Main Hall A', seats: 150 },
+    { code: 'HALLB', name: 'Hall B', seats: 130 },
+    { code: 'LAB1', name: 'Computer Lab 1', seats: 30 }
+  ]) {
+    const existing = await Venue.findOne({ code: venue.code });
+    if (!existing) { await Venue.create(venue); console.log(`Venue created: ${venue.code} (${venue.seats} seats)`); }
+    else console.log(`Venue exists, left unchanged: ${venue.code} (${existing.seats} seats)`);
   }
   console.log('Demo seed complete. Submit test access privately; keep passwords out of GitHub.');
   process.exit(0);

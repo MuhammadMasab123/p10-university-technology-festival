@@ -10,6 +10,7 @@ const { deriveState } = require('../utils/festivalRules');
 const {
   sortWaiting, blockingMembers, isEligible, compareSettlementEvents, MAX_CONFIRMED
 } = require('../utils/entryRules');
+const task3 = require('./task3Service');
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -83,7 +84,7 @@ async function settle(session, clock) {
   while (promotedAny) {
     promotedAny = false;
     const events = await Event.find({ status: 'published' }, null, opt(session)).lean();
-    const open = events.filter((e) => deriveState(e, clock) === 'Open')
+    const open = events.filter((e) => !e.canceled && deriveState(e, clock) === 'Open')
       .sort(compareSettlementEvents);
     for (const event of open) {
       let confirmed = await Entry.countDocuments(
@@ -94,11 +95,20 @@ async function settle(session, clock) {
         if (!waiting.length) break;
         const counts = await confirmedCounts(session,
           waiting.flatMap((w) => w.roster.map((m) => m.user)));
-        const next = waiting.find((w) => isEligible(w, counts));
+        // Allowance and schedule conflict both block confirmation; skipped
+        // claims retain their places and later eligible claims may pass.
+        let next = null;
+        for (const candidate of waiting) {
+          if (!isEligible(candidate, counts)) continue;
+          const conflicts = await task3.hasScheduleConflict(session, event,
+            candidate.roster.map((m) => m.user), candidate._id);
+          if (!conflicts.length) { next = candidate; break; }
+        }
         if (!next) break;
         next.status = 'confirmed';
         next.confirmedAt = clock;
         await next.save(opt(session));
+        await task3.ensureInvoice(session, next, event, clock);
         confirmed += 1;
         promotedAny = true;
         promoted.push(next);
@@ -118,7 +128,7 @@ async function settle(session, clock) {
 // crossed by a clock advance takes effect.
 async function expireClosings(session, clock) {
   const events = await Event.find(
-    { status: 'published', closingAt: { $lte: clock } }, null, opt(session))
+    { status: 'published', canceled: { $ne: true }, closingAt: { $lte: clock } }, null, opt(session))
     .sort({ closingAt: 1, code: 1 });
   for (const event of events) {
     const waiting = await Entry.find(
@@ -158,6 +168,9 @@ function rosterOf(users) {
 }
 
 async function submitEntry(session, clock, event, { team, entrantUser, rosterUsers, captainUser, idempotencyKey }) {
+  if (event.canceled) {
+    throw new HttpError(409, `Event ${event.code} has been canceled`);
+  }
   if (deriveState(event, clock) !== 'Open') {
     throw new HttpError(409, `Event ${event.code} is not open for registration`);
   }
@@ -190,6 +203,12 @@ async function submitEntry(session, clock, event, { team, entrantUser, rosterUse
     throw new HttpError(409,
       `Entry declined: ${blocked.map((u) => u.name).join(', ')} has reached the limit of ${MAX_CONFIRMED} confirmed entries`);
   }
+  // A schedule conflict prevents confirmation but not joining the queue:
+  // with a vacancy the claim waits (and is skipped by settlement while the
+  // conflict lasts) instead of being declined.
+  const scheduleConflicts = vacancy
+    ? await task3.hasScheduleConflict(session, event, rosterIds, null) : [];
+  const confirmNow = vacancy && !scheduleConflicts.length;
 
   const entry = new Entry({
     event: event._id,
@@ -201,13 +220,14 @@ async function submitEntry(session, clock, event, { team, entrantUser, rosterUse
     captain: captainUser._id,
     roster: rosterOf(rosterUsers),
     division: captainUser.academicDivision,
-    status: vacancy ? 'confirmed' : 'waiting',
+    status: confirmNow ? 'confirmed' : 'waiting',
     sequence: await nextSequence(session),
     submittedAt: clock,
-    confirmedAt: vacancy ? clock : null,
+    confirmedAt: confirmNow ? clock : null,
     idempotencyKey: idempotencyKey || null
   });
   await entry.save(opt(session));
+  if (confirmNow) await task3.ensureInvoice(session, entry, event, clock);
   await EntryMember.insertMany(rosterUsers.map((u) => ({
     entry: entry._id, event: event._id, user: u._id, active: true
   })), opt(session));
@@ -221,10 +241,12 @@ async function submitEntry(session, clock, event, { team, entrantUser, rosterUse
       { status: 'expired', respondedAtFestival: clock }, opt(session));
   }
   await notify(session, clock, rosterIds, {
-    type: vacancy ? 'confirmed' : 'waiting',
-    message: vacancy
+    type: confirmNow ? 'confirmed' : 'waiting',
+    message: confirmNow
       ? `Your entry for ${event.code}${team ? ` (team ${team.name})` : ''} is confirmed.`
-      : `Your entry for ${event.code}${team ? ` (team ${team.name})` : ''} is on the waiting list.`,
+      : scheduleConflicts.length
+        ? `Your entry for ${event.code}${team ? ` (team ${team.name})` : ''} is on the waiting list because a member is already confirmed in an overlapping session (${[...new Set(scheduleConflicts.map((c) => c.eventCode))].join(', ')}).`
+        : `Your entry for ${event.code}${team ? ` (team ${team.name})` : ''} is on the waiting list.`,
     eventCode: event.code, entry: entry._id,
     team: team ? team._id : null, teamName: team ? team.name : null
   });
@@ -240,6 +262,7 @@ async function withdrawEntry(session, clock, entry, actor, reason) {
   if (!event || deriveState(event, clock) === 'Closed' || clock >= new Date(event.closingAt)) {
     throw new HttpError(409, `Registration for ${entry.eventCode} has closed; entries can no longer be withdrawn`);
   }
+  const wasConfirmed = entry.status === 'confirmed';
   const isOwner = String(event.organizer) === String(actor._id);
   const isEntrant = entry.entrant && String(entry.entrant) === String(actor._id);
   const isCaptain = String(entry.captain) === String(actor._id);
@@ -259,6 +282,14 @@ async function withdrawEntry(session, clock, entry, actor, reason) {
   if (entry.team) {
     await Team.updateOne({ _id: entry.team },
       { locked: false, activeEntry: null }, opt(session));
+  }
+  if (wasConfirmed) {
+    // Voluntary withdrawal: 80% of verified; organizer withdrawal: 100%.
+    // Void outstanding balance and any pending payment.
+    const invoice = await task3.ensureInvoice(session, entry, event, clock);
+    const organizerWithdrawal = isOwner && !isEntrant && !isCaptain;
+    await task3.voidInvoice(session, clock, invoice,
+      organizerWithdrawal ? 100 : 80, actor, 'withdrawal-refund');
   }
   await notify(session, clock, entry.roster.map((m) => m.user), {
     type: 'withdrawal',

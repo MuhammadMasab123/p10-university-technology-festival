@@ -9,7 +9,7 @@
     "seed:admin": "node scripts/seedAdmin.js",
     "check": "node --check src/server.js && node --check src/app.js",
     "seed:demo": "node scripts/seedDemo.js",
-    "test": "node --test test/festivalRules.test.js test/entryRules.test.js"
+    "test": "node --test test/festivalRules.test.js test/entryRules.test.js test/task3Rules.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

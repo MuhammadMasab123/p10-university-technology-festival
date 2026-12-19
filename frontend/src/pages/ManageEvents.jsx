@@ -69,6 +69,7 @@ export default function ManageEvents() {
                 <Link className="btn-secondary" to={`/events/${event.code}`}>View {event.code}</Link>
                 <Link className="btn-secondary" to={`/organizer/events/${event.code}/edit`}>Edit {event.code}</Link>
                 <Link className="btn-secondary" to={`/organizer/events/${event.code}/entries`}>Entries {event.code}</Link>
+                <Link className="btn-secondary" to={`/organizer/events/${event.code}/program`}>Program {event.code}</Link>
                 {event.status === 'draft'
                   ? <button className="btn-primary" onClick={() => setPublication(event, 'publish')}>Publish</button>
                   : <button className="btn-secondary" onClick={() => setPublication(event, 'unpublish')}>Unpublish</button>}
